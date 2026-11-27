@@ -6,6 +6,50 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Settings → Agent → “Auto-compact context” and “Retry failed requests” now read and change the profile's config of omp itself (`compaction.enabled` with `compaction.methodOrder`, `retry.enabled`) for the active tab's profile, like “Keep working on a goal” does; the description names the profile and its running tabs pick the change up without a restart. A project's own `.omp/config.yml` is not shown. The desktop no longer sends a per-process `set_auto_compaction` / `set_auto_retry` override to every tab. A desktop-only “off” stored by an earlier version is not carried over: the switches show omp's value.
+
+### Fixed
+
+- A tab waiting for an answer no longer hides its amber dot while it is in the background: the tab dots follow the backend's per-process state for every tab, so a question that opens in another tab shows there before it is opened, and one answered, cancelled or timed out elsewhere clears it. A background tab's dot also shows a turn or background job the frozen snapshot never saw, and a process that exited no longer leaves a stale ask. A frozen retry row ends once the tracker reports a different state, though a run it never saw shows as running rather than retrying. A new question bounces the dock once while the window is not focused — even when another question was answered in the same change, never for a closed tab, and never from a stale snapshot.
+- A background tab that started working after you left it (a phone prompt, a queued message, a background job waking it) is now treated as busy: closing it, quitting and closing the window (with "Ask before closing a working tab" on), installing an update, the PR card's Auto-fix and the branch picker ask or wait instead of killing it. The close and quit confirmations re-read the backend's state first, and with that setting on the window's close is held while any tab is at work even before the window has heard of it (#89).
+- An approval-mode change never kills a working tab: the backend stops a tab only while it is idle, and a busy one restarts under the new mode once it goes idle (including a tab you are dictating in, once the dictation ends). A message sent while the tab's omp is restarting is no longer lost: it is not sent, the composer keeps it, and a note asks to send it again (#89).
+- Settings → Agent → “Auto-compact context” and “Retry failed requests” show omp's actual setting for the profile instead of always starting on, so they no longer contradict a profile config that turns compaction (`compaction.enabled: false` or an empty `compaction.methodOrder`) or retry off (#92).
+- A new tab's thinking pill no longer shows the previous tab's thinking level while the tab has not reported one yet.
+- Credentials in large omp messages are now redacted (#94). omp sends a message of 1 MiB or more as a run of base64 chunks, which reached the event journal and the window unredacted and were put back together only in the webview. The backend now reassembles the run itself, redacts it and journals it once, so approval prompts, auto-approval, the phone view, extension status cards and turn-end widgets see such messages too. A line the desktop cannot parse as JSON (including one nested more than 1024 levels deep), and a chunk run that is broken or cut short, is now dropped instead of being forwarded raw: the window shows no notice, and only a fixed `desktop_frame_error` diagnostic carrying none of the line's content is kept in its place. A line with an unpaired UTF-16 surrogate escape (valid for JavaScript, rejected by the backend's JSON parser) is repaired to U+FFFD, and a message nested deeper than the backend parser's default limit of 128 levels is still parsed; both are handled like any other message.
+- Prompts from omp 19.1+ (the ask tool's HTML forms) are shown and answerable on the desktop and phone (before, the tab waited forever). The form is read with a port of omp's own HTML parser, so the desktop shows exactly omp's fields and option values, and the form's HTML is never inserted into the page. Parsing is bounded: an unreadable or oversized form is cancelled with the reason shown, so omp never waits on it. A form request that mentions `password` anywhere, including in chunked transport, is replaced by a fixed marker before it is journaled, emitted or sent to the phone, and refused with a note to enter the password in a terminal instead; a form that merely mentions the word is refused too. Omp 19.1's required, number-bounds, length, email and URL rules are checked before Submit; `pattern` is shown but not enforced by the desktop. A failed answer hand-off stays retryable in its own tab, and phone answers are validated against the desktop's form.
+
+## [0.15.2] - 2026-11-23
+
+### Changed
+
+- Answered and cancelled desktop ask bubbles collapse to a one-line answer/status and prompt summary. The keyboard-accessible summary expands the full settled prompt again; expansion is local to each bubble. The phone transcript continues to drop settled cards.
+
+## [0.15.1] - 2026-11-20
+
+### Changed
+
+- Choice prompts show their options as full-width rows in a card, styled like the ask dialog, instead of rounded pill buttons. They are omp's `select` prompts: tool approvals, extension pickers, and the choice fields of the `ask` tool's forms, which omp sends over RPC one field at a time since 18.18.3 (text fields still come through `input`/`editor`). This applies on the desktop and on the remote phone view. A click still answers at once. Single-choice rows have radio marks; checkbox fields show omp's checked boxes, and their "Done selecting" row is a plain action. On the desktop, the picked row stays highlighted once answered and the others fade.
+- OMP Desktop now requires omp 18.20.0 or newer, the first release that sends the checked state of checkbox prompts. A tab started against an older omp does not start; its note names both versions.
+- The browser panel has its own close button again, at the right end of its control bar. The toolbar's browser toggle still closes it too.
+
+## [0.15.0] - 2026-11-14
+
+### Added
+
+- A project can have its own theme and accent: Settings → Appearance → Project colours sets them for the rendered tab's folder, every other project keeps the global pair. The sidebar tints the project's folder glyph with its accent, and switching tabs applies that project's palette at once, terminal included. Stored as `projectAppearance` in the window's tweaks, keyed by the normalised project path.
+
+## [0.14.1] - 2026-11-13
+
+### Fixed
+
+- Linux: the installed `.desktop` entry (`.deb`, `.rpm`, AppImage) no longer carries the template's explanatory comments, and lists the app under Development instead of an empty category.
+
+### Changed
+
+- Building from source declares its minimum Rust version (`rust-version = "1.98"`), so an older toolchain fails with a clear "requires rustc 1.98" message instead of an unstable-feature error.
+
 ## [0.14.0] - 2026-11-09
 
 ### Added
