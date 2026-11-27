@@ -177,18 +177,26 @@ function App() {
   // Tool approval mode `{ default, projects }` (app/approval-mode.js), null
   // until the bridge's boot fetch lands.
   const [approvalModes, setApprovalModes] = React.useState(null);
+  // The tab on screen whose omp is restarting (the snapshot's
+  // `restartingTab`), or null: the composer's restart note.
+  const [restartingTab, setRestartingTab] = React.useState(null);
 
   // ── Cross-cutting effects ─────────────────────────────────────────────────
+  // The rendered tab's project. Derived before the effects because the theme
+  // effect needs its folder; the rest of the component reads it here too.
+  const activeProject = sessions.find(s => s.id === activeSessionId) ?? sessions[0] ?? EMPTY_PROJECT;
   useBridgeSnapshot(bridge, {
     setMessages, setStreaming, setCtx, setKanban, setPlanMeta,
     setModels, setActivity, setSparkline,
     setModelState, setThinkingLevel, setThinkingAuto, setFastMode,
     setSessions, setActiveSessionId, setProfiles, setStartupProfileId, setRecentProjects,
-    setNoTabProfileId, setWorkspaceNotes, setApprovalModes, setCloseConfirm,
+    setNoTabProfileId, setWorkspaceNotes, setApprovalModes, setCloseConfirm, setRestartingTab,
     setPromptHistory, setSubagents, setSubagentTranscripts, setQueue, setQueueSending, setGoal, setExtWidgets, setLiveVoice, setDictation, setCodexLogin, setDictationCompleted,
   });
   useRemote({ bridge });
-  useThemeEffect(t, useSystemTheme(bridge, t.systemTheme));
+  useThemeEffect(t, useSystemTheme(bridge, t.systemTheme), activeProject.path);
+  // The rendered tab's palette, project override or global; terminals re-theme on it.
+  const appearance = window.OMP_PROJECT_APPEARANCE.resolve(t, activeProject.path);
   React.useEffect(() => {
     bridge?.setPromptHistoryLimit(t.promptHistoryLimit ?? window.OMP_PROMPT_HISTORY.DEFAULT_LIMIT);
   }, [bridge, t.promptHistoryLimit]);
@@ -229,7 +237,6 @@ function App() {
   const openBridge = view => { setBridgeView(view); setBridgeOpen(true); };
 
   // ── Derived values ────────────────────────────────────────────────────────
-  const activeProject = sessions.find(s => s.id === activeSessionId) ?? sessions[0] ?? EMPTY_PROJECT;
   // No tab open → `activeProject` is EMPTY_PROJECT (built-in profile), but
   // the bridge spawns the next tab into the empty workspace's pick or the
   // ticked startup profile (nothing to inherit from) — so showing the
@@ -495,7 +502,7 @@ function App() {
   const ttabIdsKey = ttabs.tabs.map(x => x.id).join("\0");
   const shellIds = React.useMemo(() => (ttabIdsKey ? [...sessionIds, ...ttabIdsKey.split("\0")] : sessionIds), [sessionIds, ttabIdsKey]);
   const terminal = useTerminal({
-    bridge, activeSessionId: ttabs.active ?? planKey, sessionIds: shellIds, tweaks: t, setTweak,
+    bridge, activeSessionId: ttabs.active ?? planKey, sessionIds: shellIds, tweaks: t, setTweak, appearance,
   });
   const openTerminalTab = async () => {
     if (!bridge || !activeProject.id) return;
@@ -658,9 +665,26 @@ function App() {
     const out = takeChips(msg, images, route);
     goalUi.start({ text: msg, images, chips: out.chips, marks: out.marks }, out);
   };
+  // A submit while the tab's omp restarts (a profile switch, an
+  // approval-mode change) would be lost: the bridge refuses it, so it is
+  // refused here first — before plan framing spends annotations or chips
+  // and marks are taken — and `false` tells the composer to keep the
+  // draft. The note names the tab that restarts (`restartNoteTab`) and
+  // shows while the composer is on it and it still restarts; the restart's
+  // end drops it (`TURN.restartNoteShown` / `restartNoteKept`).
+  const [restartNoteTab, setRestartNoteTab] = React.useState(null);
+  React.useEffect(() => {
+    setRestartNoteTab(tab => window.OMP_TURN_STATUS.restartNoteKept(tab, restartingTab));
+  }, [restartingTab]);
+  const refusedForRestart = () => {
+    if (!bridge?.isRestarting?.()) return false;
+    setRestartNoteTab(bridge.restartingTab?.() ?? null);
+    return true;
+  };
   const handleSend = (text, images) => {
     const hasAnnotations = Object.keys(plan.annotations).length > 0;
     if (!text.trim() && !hasAnnotations && !(images && images.length > 0) && !browser.chips.length && !tabQuotes.length && !files.marks.length) return;
+    if (refusedForRestart()) return false;
     let msg = text.trim();
     // A slash command (typed by hand, or inserted by picking a non-desktop
     // entry from the `/` popup or the ⌘K bridge) must reach omp with its
@@ -717,6 +741,7 @@ function App() {
   const handlePickModel  = m  => { setModelState(m); bridge?.setModel(m); };
   const handleAskAnswer  = React.useCallback((id, value) => { bridge?.answerAsk(id, value); }, [bridge]); // bridge = window.OMP_BRIDGE, assigned once before React renders — stable ref
   const handleAskDialogAnswer = React.useCallback((id, answers) => { bridge?.answerAskDialog(id, answers); }, [bridge]);
+  const handleAskFormAnswer = React.useCallback((id, data) => { bridge?.answerForm(id, data); }, [bridge]);
   const handleConfirmAsk = React.useCallback((id, confirmed) => { bridge?.answerConfirm(id, confirmed); }, [bridge]);
   const handleCancelAsk  = React.useCallback((id) => { bridge?.cancelAsk(id); }, [bridge]);
   const handleGrantApproval = React.useCallback((prompt, scope) => { bridge?.approveAndRemember(prompt, scope); }, [bridge]);
@@ -754,6 +779,7 @@ function App() {
   // chord starts the goal too, like Enter (handleSend). The tab's browser
   // annotations and file marks ride along as they do with a send.
   const handleFollowUp = (text, images) => {
+    if (refusedForRestart()) return false;
     const msg = text.trim();
     const route = routeOf(msg, true);
     if (route.via === "goal") {
@@ -905,6 +931,7 @@ function App() {
   };
 
   const handleApprovePlan = () => {
+    if (refusedForRestart()) return;
     updatePlan(approvePlan);
     bridge?.followUp(APPROVAL_PROMPT);
     setPlanOpen(true);
@@ -1264,6 +1291,7 @@ function App() {
                 style={panes.sidebarStyle}
                 tabs={sessions}
                 activeId={stab.active ? null : activeSessionId}
+                projectAppearances={t.projectAppearance}
                 recents={recentRows(recentProjects, sessions, activeProfileId)}
                 profileLabel={profileLabel}
                 onSelectTab={handleSelectTab}
@@ -1292,6 +1320,7 @@ function App() {
                     onAnnotate={handleAnnotate}
                     onAskAnswer={handleAskAnswer}
                     onAskDialogAnswer={handleAskDialogAnswer}
+                    onAskFormAnswer={handleAskFormAnswer}
                     onConfirmAsk={handleConfirmAsk}
                     onCancelAsk={handleCancelAsk}
                     onGrantApproval={handleGrantApproval}
@@ -1350,6 +1379,7 @@ function App() {
                     onSetFastMode={on => bridge.setFastMode(on)}
                     isStreaming={streaming}
                     backgroundWork={activeProject.runState === "background"}
+                    restartNote={window.OMP_TURN_STATUS.restartNoteShown(restartNoteTab, activeProject.id, restartingTab)}
                     onAbort={handleAbort}
                     onApprove={handleApprovePlan}
                     annotationCount={Object.keys(plan.annotations).length}

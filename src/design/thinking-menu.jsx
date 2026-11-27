@@ -7,7 +7,8 @@
    pill shows the level omp reports applied (live.js,
    `thinking_level_changed`), so a pick omp clamps shows what omp chose,
    and `auto` beside the level auto resolved to. Cycling stays on the
-   keymap (`app.thinking.cycle`) and the `/thinking` palette entry.
+   keymap (`app.thinking.cycle`) and the `/thinking` palette entry. No level
+   shows until omp has reported one (a new tab never inherits the last tab's).
    composer.jsx renders this by its global name, keyed by tab: a tab switch
    remounts it, closed, with nothing in flight. */
 
@@ -67,7 +68,9 @@ function ThinkingMenu({ model, level, auto = false, cycleHint, onLoad, onSet }) 
   // What is ticked and named: the `auto` selector while it is on (`level`
   // is then only what auto resolved to), else the level.
   const selected = auto ? "auto" : level;
-  const label = auto ? `auto (${level})` : level;
+  const label = auto ? `auto (${level ?? "…"})` : level;
+  // No level until omp reports one (a new tab): the pill then names only itself.
+  const hasLevel = Boolean(auto || level);
 
   // Sent even for the ticked row: omp answers with the level it applies.
   const pick = value => run(() => onSet(value), e => e?.timedOut
@@ -77,7 +80,8 @@ function ThinkingMenu({ model, level, auto = false, cycleHint, onLoad, onSet }) 
   return (
     <div className="thinking-menu" ref={rootRef}>
       <button ref={triggerRef} className="composer-pill" aria-haspopup="menu" aria-expanded={open}
-        title={`thinking: ${label}${cycleHint ? ` (${cycleHint} cycles)` : ""}`} aria-label={`thinking level: ${label}`}
+        title={hasLevel ? `thinking: ${label}${cycleHint ? ` (${cycleHint} cycles)` : ""}` : OMP_TR("thinking level")}
+        aria-label={hasLevel ? `thinking level: ${label}` : OMP_TR("thinking level")}
         onClick={() => (open ? close() : setOpen(true))}>
         <_TM_Icon name="thinking" size={13} color="var(--fg-3)" />
         <span className="thinking-bars" aria-hidden="true">

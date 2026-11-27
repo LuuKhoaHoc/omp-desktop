@@ -11,7 +11,8 @@
 //     (design/settings/rows-*.jsx). `keys` / `keyPrefix` name the tweak keys
 //     the row owns, so its changes count in the badges and the section
 //     reset; Rust-backed rows (shell, chromium, profiles, approvals,
-//     keybindings) own none and never count.
+//     keybindings) and projectAppearance (edits one project's entry; its
+//     own dot and reset) own none and never count.
 // `desc` is schema-authored text; `backtick` segments render as code.
 // Bounds of collapseAfter / promptHistoryLimit / pasteCollapseLines and the
 // fold modes come from OMP_COLLAPSE / OMP_PROMPT_HISTORY / OMP_SESSION_UI,
@@ -55,6 +56,7 @@
         tweak("systemTheme", "toggle", "Follow the system theme", "On Omarchy, take the colours of the theme in use and the system's monospace font, and follow a theme change when the window gets focus again. The theme below keeps its layout; a font you pick under Fonts still wins. Without an Omarchy theme nothing changes.", "omarchy system sync desktop colours colors font dark light auto"),
         tweak("theme", "themes", "Theme", "Picking a theme also resets the accent to the theme's own.", "dark light colour color kiln night shift aurora phosphor daylight"),
         tweak("accent", "swatches", "Accent", "Focus rings, the active tab, links and the assistant's marks.", "color colour highlight"),
+        custom("projectAppearance", "Project colours", "Theme and accent for the rendered tab's project; other projects keep the global appearance above.", "per project folder palette brand sidebar"),
         tweak("startScreen", "screens", "Start screen", "The animated screen shown while no tab is open, and behind a conversation with no message yet. It follows the theme and accent.", "welcome backdrop empty animation matrix latent embedding next token sampling agent loop orbit forward pass neural attention transformer self-attention",
           { get options() { return screenOptions(); } }),
       ] },
@@ -186,9 +188,9 @@
       { name: "Goals", src: "omp config", rows: [
         custom("goalContinue", "Keep working on a goal", "omp continues an active goal on its own after each turn instead of waiting for you. Costs tokens while unattended.", "goal auto continue"),
       ] },
-      { name: "omp behaviour", rows: [
-        tweak("autoCompaction", "toggle", "Auto-compact context", "omp summarises older turns when the context fills up. Off: you run `/compact` yourself.", "compaction context window"),
-        tweak("autoRetry", "toggle", "Retry failed requests", "omp retries a request the provider refused or dropped, with a retry row you can stop.", "retry error rate limit"),
+      { name: "omp behaviour", src: "omp config", rows: [
+        custom("autoCompaction", "Auto-compact context", "omp summarises older turns when the context fills up. Off: you run `/compact` yourself.", "compaction context window"),
+        custom("autoRetry", "Retry failed requests", "omp retries a request the provider refused or dropped, with a retry row you can stop.", "retry error rate limit"),
       ] },
     ] },
     { id: "session", icon: "clock", title: "Session", blurb: "Tabs across restarts, closing, naming and app updates.", groups: [

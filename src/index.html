@@ -149,6 +149,13 @@
        load before all of them. -->
   <script src="app/project-nav.js"></script>
 
+  <!-- Per-project appearance: theme/accent overrides keyed by project folder.
+       Depends on project-nav's normPath; app/use-bridge-snapshot.jsx,
+       design/project-sidebar.jsx and design/settings/rows-appearance.jsx
+       read it late-bound, so it must load before live.js and the settings
+       page. -->
+  <script src="app/project-appearance.js"></script>
+
   <!-- File preview (issue #39): which file and lines a read card or a chat
        link points at, project confinement, highlighted lines. IIFE that
        destructures window.OMP_MARKDOWN (app/marked-setup.js) and
@@ -237,6 +244,20 @@
        and ask-bubble.jsx destructure window.OMP_ASK_DIALOG at top level and
        live.js reads it at its top-level init, so it must load before them. -->
   <script src="app/ask-dialog.js"></script>
+
+  <!-- omp 19.1+ ask-tool HTML forms, split as omp splits utils/dom and
+       html-form/parse. html-form-markup.js: a port of omp's own markup
+       parser (window.OMP_HTML_FORM_MARKUP; plain objects, no DOM).
+       html-form-parse.js: omp's form builder over that tree
+       (window.OMP_HTML_FORM_PARSE; destructures OMP_HTML_FORM_MARKUP at
+       init, so it loads after it). html-form.js: reply data shape and
+       validation; its `parse` reads OMP_HTML_FORM_PARSE at call time.
+       live.js reads window.OMP_HTML_FORM at top-level init, and
+       ask-dialog.js's form summary plus the desktop/phone form renderers
+       call it at render time. Must precede live.js. -->
+  <script src="app/html-form-markup.js"></script>
+  <script src="app/html-form-parse.js"></script>
+  <script src="app/html-form.js"></script>
 
   <!-- Tool approval mode (#57): omp's --approval-mode per project / default,
        the toolbar's approvals button and which open tabs a change restarts.
@@ -431,8 +452,10 @@
   <script type="text/babel" src="design/chat/chat-page.jsx"></script>
   <script type="text/babel" src="design/chat/assistant-bubble.jsx"></script>
   <script type="text/babel" src="design/chat/tool-card.jsx"></script>
-  <!-- ask-bubble.jsx destructures window.AskDialog at top level. -->
+  <!-- ask-bubble.jsx destructures window.AskDialog and window.FormDialog
+       at top level. -->
   <script type="text/babel" src="design/chat/ask-dialog.jsx"></script>
+  <script type="text/babel" src="design/chat/form-dialog.jsx"></script>
   <script type="text/babel" src="design/chat/ask-bubble.jsx"></script>
   <!-- chat-view.jsx destructures window.RetryRow, window.GoalRow and
        window.ApprovalRow at top level. -->
@@ -622,6 +645,7 @@
        helpers at render time; page.jsx destructures the controls at top
        level. app-live.jsx destructures window.SettingsPage. -->
   <script type="text/babel" src="design/settings/controls.jsx"></script>
+  <script type="text/babel" src="design/settings/rows-appearance.jsx"></script>
   <script type="text/babel" src="design/settings/rows-layout.jsx"></script>
   <script type="text/babel" src="design/settings/rows-programs.jsx"></script>
   <script type="text/babel" src="design/settings/rows-agent.jsx"></script>
@@ -673,6 +697,10 @@
   <script src="app/task-usage.js"></script>
   <script src="app/quota-rpc.js"></script>
   <script src="app/quota-service.js"></script>
+  <!-- OS attention (dock bounce) shared by rail widget attention and a new
+       ask in any tab. Dependency-free IIFE; live.js and app/use-widgets.jsx
+       read window.OMP_ATTENTION at call time, so it must load before both. -->
+  <script src="app/attention.js"></script>
   <script src="live.js"></script>
 
   <!-- App root — wired to OMP_BRIDGE, no demo effects -->
@@ -682,6 +710,10 @@
   <script type="text/babel" src="app/use-keymap.jsx"></script>
   <script type="text/babel" src="app/use-subagent-manager.jsx"></script>
   <script type="text/babel" src="app/use-updater.jsx"></script>
+  <!-- Settings → Agent's omp-config hooks (useOmpFlag, useOmpSetting); no
+       top-level destructures. Loads before use-goal-mode.jsx, which builds
+       useGoalContinuation on window.useOmpFlag. -->
+  <script type="text/babel" src="app/use-omp-setting.jsx"></script>
   <!-- Goal mode in the composer; destructures window.GoalStrip,
        window.OMP_SESSION_UI, window.OMP_GOAL and window.OMP_TURN_STATUS
        at top level. -->

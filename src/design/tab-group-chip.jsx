@@ -124,7 +124,7 @@ function TabCluster({ group, activeId, digits, profileLabel, folded = false, onT
             // The first click of the pair already selected the tab.
             onDoubleClick={e => { if (onRename && !e.target.closest(".tab-close")) setRenaming(t.id); }}>
             <span className="tab-bar-mark" style={{ background: on ? t.color : "transparent" }} />
-            <TabRunDot state={t.runState} />
+            <TabRunDot state={t.displayRunState} />
             {renaming === t.id ? (
               <RenameField value={t.name}
                 onCommit={next => onRename(t.id, next)}

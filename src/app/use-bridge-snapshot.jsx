@@ -21,7 +21,9 @@ function useBridgeSnapshot(bridge, setters) {
       setters.setActivity(snap.activity);
       setters.setSparkline(snap.sparkline);
       setters.setModelState(snap.model || _UB_NULL_MODEL);
-      if (snap.thinkingLevel) setters.setThinkingLevel(snap.thinkingLevel);
+      // Applied even when null: a new tab has no level until its first
+      // get_state, and keeping the previous tab's would show it as this tab's.
+      setters.setThinkingLevel(snap.thinkingLevel ?? null);
       setters.setThinkingAuto(snap.thinkingAuto === true);
       setters.setFastMode(snap.fastMode ?? null);
       setters.setSessions(snap.sessions ?? []);
@@ -43,6 +45,7 @@ function useBridgeSnapshot(bridge, setters) {
       setters.setWorkspaceNotes(snap.workspaceNotes ?? []);
       setters.setApprovalModes(snap.approvalModes ?? null);
       setters.setCloseConfirm(snap.closeConfirm ?? null);
+      setters.setRestartingTab(snap.restartingTab ?? null);
       if (snap.activeSessionId) setters.setActiveSessionId(snap.activeSessionId);
     });
     return unsub;
@@ -79,10 +82,15 @@ function useSystemTheme(bridge, enabled) {
 // Tokens the last run set from the system palette, cleared by the next.
 let _UB_systemTokens = [];
 
-function useThemeEffect(t, sys = null) {
+function useThemeEffect(t, sys = null, projectPath = "") {
   React.useEffect(() => {
     const S = window.OMP_SYSTEM_THEME;
-    const palette = S.tokens(sys);
+    // A project's own theme/accent (app/project-appearance.js) wins over the
+    // followed system look for the tab that is rendered; the global pair and
+    // the system palette are the fallback.
+    const appearance = window.OMP_PROJECT_APPEARANCE.resolve(t, projectPath);
+    const colourSys = appearance.themed || appearance.accented ? null : sys;
+    const palette = S.tokens(colourSys);
     const root = document.documentElement;
     root.classList.remove("density-cozy", "density-compact", "density-dense");
     root.classList.add(`density-${t.density}`);
@@ -95,7 +103,7 @@ function useThemeEffect(t, sys = null) {
     // accent included, and keeps the picked theme's structure. The last
     // palette goes first: it holds the accent tokens too.
     for (const name of _UB_systemTokens) root.style.removeProperty(name);
-    window.OMP_ACCENT.applyThemeTokens(root, S.baseTheme(sys, t.theme), palette ? null : t.accent);
+    window.OMP_ACCENT.applyThemeTokens(root, S.baseTheme(colourSys, appearance.theme), palette ? null : appearance.accent);
     _UB_systemTokens = Object.keys(palette ?? {});
     for (const [name, value] of Object.entries(palette ?? {})) root.style.setProperty(name, value);
     if (t.fontSize) root.style.fontSize = `${t.fontSize}%`;
@@ -108,7 +116,7 @@ function useThemeEffect(t, sys = null) {
     root.style.setProperty("--font-mono", fam(t.fontMono, "ui-monospace, monospace"));
     // Roles left unpicked follow the system while it is followed.
     for (const [name, value] of Object.entries(S.fonts(sys, t))) root.style.setProperty(name, value);
-  }, [t.theme, t.density, t.accent, t.monoChat, t.fontSize, t.fontUi, t.fontChat, t.fontMono, sys]);
+  }, [t.theme, t.density, t.accent, t.monoChat, t.fontSize, t.fontUi, t.fontChat, t.fontMono, t.projectAppearance, projectPath, sys]);
 }
 
 

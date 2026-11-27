@@ -16,7 +16,7 @@ const {
 } = window.OMP_PROJECT_NAV;
 
 function ProjectSidebar({
-  tabs, activeId, recents, profileLabel,
+  tabs, activeId, recents, profileLabel, projectAppearances,
   onSelectTab, onCloseTab, onRenameTab, onNewInProject, onOpenRecent, onForgetRecent,
   onOpenFolder, onReorder, footer = null, style,
 }) {
@@ -77,7 +77,9 @@ function ProjectSidebar({
           const containsActive = group.tabs.some(t => t.id === activeId);
           const profile = profileLabel(group.profile);
           const editing = !multi && renaming === group.tabs[0].id;
-          const folderIcon = <Icon name="folder" size={11} color={containsActive ? "var(--accent)" : "var(--fg-4)"} />;
+          const appearance = window.OMP_PROJECT_APPEARANCE.forProject(projectAppearances, group.path);
+          const folderColor = appearance?.accent || (containsActive ? "var(--accent)" : "var(--fg-4)");
+          const folderIcon = <Icon name="folder" size={11} color={folderColor} />;
           // Single-tab cards show `folder · title` (#46), which ellipsizes.
           // The tooltip keeps the full title plus folder path; multi-tab
           // project rows still tip the path (member rows tip each tab name).
@@ -124,7 +126,7 @@ function ProjectSidebar({
                         {profile && (
                           <span className="chip muted tab-profile" title={`${OMP_TR("profile:")} ${profile}`}>{profile}</span>
                         )}
-                        <TabRunDot state={group.tabs[0].runState} />
+                        <TabRunDot state={group.tabs[0].displayRunState} />
                         <TabNumber label={digits.get(group.tabs[0].id)} />
                       </button>
                     )}
@@ -147,7 +149,7 @@ function ProjectSidebar({
                       {/* The group row already names the folder: an untitled tab
                           reads "new conversation", as in the tab bar. */}
                       <span className="psb-name">{_psbTabTitle(t) ?? OMP_TR("new conversation")}</span>
-                      <TabRunDot state={t.runState} />
+                      <TabRunDot state={t.displayRunState} />
                       <TabNumber label={digits.get(t.id)} />
                     </button>
                   )}
