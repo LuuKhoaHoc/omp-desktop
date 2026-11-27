@@ -47,6 +47,7 @@ docs/superpowers/
 # Agent design scratch and audit notes (never commit)
 /.impeccable/
 /anti-slop/
+AGENTS.override.md
 
 # ── Nucleus MCP index (local tool state) ─────────────────────────────────────
 .nucleus/
